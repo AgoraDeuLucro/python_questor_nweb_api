@@ -8,3 +8,4 @@ py_questor_nweb.egg-info/SOURCES.txt
 py_questor_nweb.egg-info/dependency_links.txt
 py_questor_nweb.egg-info/requires.txt
 py_questor_nweb.egg-info/top_level.txt
+tests/test_codigos_empresa.py

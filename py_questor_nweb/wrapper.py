@@ -1,6 +1,7 @@
 import base64
 import io
 import os
+import re
 import zipfile
 from dataclasses import dataclass
 from datetime import datetime
@@ -606,6 +607,80 @@ class consulta(nweb):
             return response_json["Widgets"]["bottom"][0]["Itens"][0]["grids"][0]["items"]
         except (KeyError, IndexError, TypeError):
             return []
+
+    @staticmethod
+    def formatar_cnpj(cnpj: str) -> str:
+        """
+        Formata um CNPJ como XX.XXX.XXX/XXXX-XX (exigido pela consulta nGemConsultaEmpresa).
+
+        Aceita CNPJ só com dígitos ou já pontuado.
+
+        Raises:
+            ValueError: se o CNPJ não tiver exatamente 14 dígitos
+        """
+        digitos = re.sub(r"\D", "", str(cnpj or ""))
+        if len(digitos) != 14:
+            raise ValueError(f"CNPJ inválido (deve ter 14 dígitos): {cnpj!r}")
+        return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+
+    @staticmethod
+    def _resposta_tem_erro(response_json: dict) -> bool:
+        """Indica payload de erro do Questor (chaves Error/Erro/error/erro preenchidas)."""
+        if not isinstance(response_json, dict):
+            return True
+        return any(response_json.get(k) for k in ("Error", "Erro", "error", "erro"))
+
+    @classmethod
+    def _extrair_codigos_empresa(cls, response_json: dict) -> tuple[str, str]:
+        """Extrai (CODIGOEMPRESA, CODIGOESTAB) do grid nClientDataSet. ("", "") se vazio/erro."""
+        if not response_json or cls._resposta_tem_erro(response_json):
+            return "", ""
+        try:
+            grids = response_json["Widgets"]["bottom"][0]["Itens"][0]["grids"]
+        except (KeyError, IndexError, TypeError):
+            return "", ""
+        if not isinstance(grids, list):
+            return "", ""
+        grid = next(
+            (g for g in grids if isinstance(g, dict) and g.get("nomegrid") == "nClientDataSet"),
+            grids[0] if grids and isinstance(grids[0], dict) else None,
+        )
+        if not grid:
+            return "", ""
+        items = grid.get("items")
+        if not items or not isinstance(items, list) or not isinstance(items[0], dict):
+            return "", ""
+        empresa = items[0].get("CODIGOEMPRESA")
+        estab = items[0].get("CODIGOESTAB")
+        empresa = "" if empresa in (None, "None") else str(empresa).strip()
+        estab = "" if estab in (None, "None") else str(estab).strip()
+        return empresa, estab
+
+    def codigos_empresa(self, cnpj: str) -> tuple[str, str]:
+        """
+        Busca o código da empresa e do estabelecimento pelo CNPJ via nGemConsultaEmpresa.
+
+        Consulta personalizada: GET /TnWebDMProcesso/ProcessoExecutar?_AActionName=nGemConsultaEmpresa
+        com body {"inscrfederal": "XX.XXX.XXX/XXXX-XX"}. O CNPJ precisa estar pontuado;
+        se vier só com dígitos é formatado automaticamente.
+
+        Args:
+            cnpj: CNPJ com 14 dígitos (com ou sem pontuação)
+
+        Returns:
+            tuple[str, str]: (CODIGOEMPRESA, CODIGOESTAB), ou ("", "") se a empresa não
+            foi encontrada, se o Questor devolveu erro ou se a requisição falhou.
+
+        Raises:
+            ValueError: se o CNPJ não tiver 14 dígitos
+
+        Exemplo:
+            client = consulta(base_url="http://servidor:7080")
+            empresa, estab = client.codigos_empresa("15759644000135")  # ("211", "1")
+        """
+        cnpj_formatado = self.formatar_cnpj(cnpj)
+        resposta = self.processar("nGemConsultaEmpresa", {"inscrfederal": cnpj_formatado})
+        return self._extrair_codigos_empresa(resposta)
 
     def saidas_nf(
         self,
