@@ -1,13 +1,11 @@
 Metadata-Version: 2.1
 Name: py-questor-nweb
-Version: 0.0.6
+Version: 0.0.7
 Summary: Wrapper não oficial do Questor nWeb
-Home-page: UNKNOWN
 Author: Yuri Gomes
 Author-email: yuri.gomes@grupobpo.com.br
 License: MIT License
 Keywords: questor,nweb
-Platform: UNKNOWN
 Description-Content-Type: text/markdown
 License-File: LICENSE
 
@@ -126,4 +124,3 @@ Ou para criar um repositório oficial:
 ```plain
 twine upload dist/*
 ```
-
