@@ -403,13 +403,16 @@ class importacao(nweb):
             raise ValueError(f"Tipo '{tipo}' não suportado. Use: {list(self.ACTIONS)}")
 
         action = self.ACTIONS[tipo]
+        # pNomeArquivo default is the ZIP name, but params_extras must win
+        # (CT-e sends "" with pTipoImportarcao=2; NF-e/NFS-e send "*.xml").
+        # pNomePasta_DIRABRIR always carries the ZIP upload and stays last.
         body = {
             "pCodigoEmpresa": codigo_empresa,
             "pCodigoEstab": codigo_estab,
             "pDataInicial": data_inicial,
             "pDataFinal": data_final,
-            **(params_extras or {}),
             "pNomeArquivo": nome_zip,
+            **(params_extras or {}),
             "pNomePasta_DIRABRIR": {
                 "filename": nome_zip,
                 "data": base64_zip,
