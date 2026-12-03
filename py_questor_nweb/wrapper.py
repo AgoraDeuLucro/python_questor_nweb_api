@@ -577,6 +577,122 @@ class importacao(nweb):
         }
         return self.processar(self.ACTIONS["NFSe"], body)
 
+    LIMPAR_ACTIONS = {
+        "entrada": "TnFisDPLimparLctoFisEnt",
+        "saida": "TnFisDPLimparLctoFisSai",
+    }
+
+    LIMPAR_DIALOGS = {
+        "entrada": {
+            "Name": "MESSAGE_7B12",
+            "Titulo": "",
+            "Mensagem": (
+                "ATENÇÃO: Antes de executar esta rotina, certifique-se de ter "
+                "efetuado uma ou mais cópias de segurança da base de dados.<br/>\n"
+                "Deseja realmente efetuar a limpeza dos Lançamentos de Entradas "
+                "desta Empresa e Filial?"
+            ),
+            "Resposta": "0",
+            "CancelButton": "1",
+            "Options": ["SIM", "NÃO"],
+            "Tipo": "nmtConfirmation",
+        },
+        "saida": {
+            "Name": "MESSAGE_BE88",
+            "Titulo": "",
+            "Mensagem": (
+                "ATENÇÃO: Antes de executar esta rotina, certifique-se de ter "
+                "efetuado uma ou mais cópias de segurança da base de dados.<br/>\n"
+                "Deseja realmente efetuar a limpeza dos Lançamentos de Saídas "
+                "desta Empresa e Filial?"
+            ),
+            "Resposta": "0",
+            "CancelButton": "1",
+            "Options": ["SIM", "NÃO"],
+            "Tipo": "nmtConfirmation",
+        },
+    }
+
+    @staticmethod
+    def _str_param_limpar(valor) -> str:
+        if valor is None:
+            return ""
+        return str(valor).strip()
+
+    def limpar_lancamentos_fiscais(
+        self,
+        movimento: str,
+        codigo_empresa: str,
+        codigo_estab: str,
+        data_inicial: str,
+        data_final: str,
+        codigo_pessoa: str = "",
+        cfop: str = "",
+        modelo_sintegra: str = "",
+        chave_inicial: str = "",
+        chave_final: str = "",
+        codigo_hist_fis: str = "",
+        compl_hist: str = "",
+        codigo_usuario: str = "",
+        origem_dado_lcto_fis: str = "0",
+        conciliado_lcto_fis: str = "-1",
+        tabela_ctb: str = "",
+        id_syn: str = "",
+    ) -> dict:
+        """
+        Limpa lançamentos fiscais via TnFisDPLimparLctoFisEnt/Sai.
+
+        Args:
+            movimento: ``entrada`` ou ``saida``
+            codigo_empresa: Código da empresa no Questor
+            codigo_estab: Código do estabelecimento (filial)
+            data_inicial: Data inicial (DD/MM/AAAA)
+            data_final: Data final (DD/MM/AAAA)
+            chave_inicial / chave_final: faixa de ``chavelctofis`` (opcional)
+            demais parâmetros: filtros opcionais da rotina Questor
+
+        Returns:
+            dict: Resposta JSON da API ou dict vazio se falhou
+
+        Exemplo:
+            client = importacao(base_url="http://servidor:7080")
+            resultado = client.limpar_lancamentos_fiscais(
+                movimento="saida",
+                codigo_empresa="1",
+                codigo_estab="1",
+                data_inicial="28/10/2026",
+                data_final="28/10/2026",
+                chave_inicial="136903",
+                chave_final="136903",
+            )
+        """
+        movimento_norm = (movimento or "").strip().lower()
+        if movimento_norm not in self.LIMPAR_ACTIONS:
+            raise ValueError(
+                f"movimento '{movimento}' inválido. Use: {list(self.LIMPAR_ACTIONS)}"
+            )
+        _s = self._str_param_limpar
+        body = {
+            "PCODIGOEMPRESA": _s(codigo_empresa),
+            "PCODIGOESTAB": _s(codigo_estab),
+            "PDATAINICIAL": _s(data_inicial),
+            "PDATAFINAL": _s(data_final),
+            "PCODIGOPESSOA": _s(codigo_pessoa),
+            "PCODIGOCFOP": _s(cfop),
+            "PMODELOSINTEGRA": _s(modelo_sintegra),
+            "PCHAVEINICIAL": _s(chave_inicial),
+            "PCHAVEFINAL": _s(chave_final),
+            "PCODIGOHISTFIS": _s(codigo_hist_fis),
+            "PCOMPLHIST": _s(compl_hist),
+            "PCODIGOUSUARIO": _s(codigo_usuario),
+            "PORIGEMDADOLCTOFIS": _s(origem_dado_lcto_fis) or "0",
+            "PCONCILIADOLCTOFIS": _s(conciliado_lcto_fis) or "-1",
+            "PTABELACTB": _s(tabela_ctb),
+            "PIDSYN": _s(id_syn),
+            "dialogs": [dict(self.LIMPAR_DIALOGS[movimento_norm])],
+        }
+        return self.processar(self.LIMPAR_ACTIONS[movimento_norm], body)
+
 
 class consulta(nweb):
     """Consulta de lançamentos fiscais via /TnWebDMProcesso/ProcessoExecutar."""
